@@ -11,16 +11,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-secondary);
+    color: var(--text-primary);
     font-size: 13px;
   }
   .et-cc-cell {
-    max-width: 180px;
+    max-width: 220px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-secondary);
-    font-size: 12.5px;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+  .et-object-cell {
+    font-size: 13px;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+  .et-object-cell .et-object-default {
+    color: var(--text-primary);
   }
   .et-vars {
     font-size: 12px; color: var(--text-muted); line-height: 1.6;
@@ -50,12 +58,6 @@
     color: var(--primary);
     background: #EFF6FF;
   }
-  .et-send-fields-cell {
-    max-width: 180px;
-    font-size: 12.5px;
-    color: var(--text-secondary);
-    line-height: 1.5;
-  }
   .et-preview-sub { font-size: 13px; margin-bottom: 10px; line-height: 1.5; }
   .et-preview-content {
     background: #F8FAFD;
@@ -66,15 +68,21 @@
     line-height: 1.6;
     max-height: 360px;
     overflow-y: auto;
+    scrollbar-width: none;
   }
+  .et-preview-content::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .et-preview-content p { margin: 0 0 0.6em; }
   .et-action-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
   .et-rte {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: #fff;
     overflow: hidden;
+    box-sizing: border-box;
   }
   .et-rte-toolbar {
     display: flex;
@@ -136,7 +144,9 @@
     line-height: 1.65;
     outline: none;
     color: var(--text-primary);
+    scrollbar-width: none;
   }
+  .et-rte-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .et-rte-body:empty:before {
     content: attr(data-placeholder);
     color: var(--text-muted);
@@ -174,16 +184,50 @@
         <div class="page-title"><div class="page-title-icon">✉️</div>邮件模板配置</div>
       </div>
 
+      <div class="search-card">
+        <div class="search-grid-5">
+          <div class="search-field">
+            <label class="search-label">模板类型</label>
+            <select class="search-select" id="et-q-type">
+              <option value="">全部</option>
+              <option value="appointment">预约模板</option>
+              <option value="inquiry">询价模板</option>
+            </select>
+          </div>
+          <div class="search-field">
+            <label class="search-label">使用对象</label>
+            <select class="search-select" id="et-q-object-kind">
+              <option value="">全部</option>
+              <option value="default">通用</option>
+              <option value="customer">客户</option>
+            </select>
+          </div>
+          <div class="search-field">
+            <label class="search-label">客户名称</label>
+            <input class="search-input" id="et-q-object-name" type="text" placeholder="客户简称 / 全称" autocomplete="off">
+          </div>
+        </div>
+        <div class="search-actions">
+          <button class="btn btn-primary" type="button" onclick="etQuery()">🔍 查询</button>
+          <button class="btn btn-default" type="button" onclick="etResetFilters()">↺ 重置</button>
+        </div>
+      </div>
+
       <div class="table-card">
+        <div class="table-toolbar">
+          <button class="btn btn-primary" type="button" onclick="etOpenCreate('appointment')">＋ 新增</button>
+        </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>模板名称</th>
+                <th>模板类型</th>
+                <th>使用对象</th>
                 <th>状态</th>
                 <th>邮件标题</th>
                 <th>抄送人</th>
-                <th>发信字段</th>
+                <th>创建人</th>
+                <th>创建时间</th>
                 <th>更新人</th>
                 <th>更新时间</th>
                 <th>操作</th>
@@ -193,7 +237,7 @@
           </table>
         </div>
         <div class="pagination">
-          <div class="pagination-info" id="et-pagination-info">共 2 条</div>
+          <div class="pagination-info" id="et-pagination-info">共 0 条</div>
         </div>
       </div>
     </div>
@@ -207,21 +251,41 @@
       <span class="modal-title" id="et-edit-modal-title">编辑模板</span>
       <button class="modal-close" type="button" onclick="etCloseEditModal()">✕</button>
     </div>
-    <div class="modal-body">
-      <div class="form-field mb-12">
-        <label class="form-label"><input type="checkbox" id="et-edit-enabled" checked> <span id="et-edit-enable-label">启用模板</span></label>
+    <div class="modal-body" style="overflow-y:auto;max-height:calc(92vh - 120px);scrollbar-width:none;">
+      <div class="form-grid-2 mb-12">
+        <div class="form-field">
+          <label class="form-label">模板类型 <span class="req">*</span></label>
+          <select class="form-select" id="et-edit-type" onchange="etOnTypeChange()">
+            <option value="appointment">预约模板</option>
+            <option value="inquiry">询价模板</option>
+          </select>
+          <input class="form-input" id="et-edit-type-readonly" type="text" readonly style="display:none;background:#F8FAFD;">
+        </div>
+        <div class="form-field">
+          <label class="form-label">状态 <span class="req">*</span></label>
+          <select class="form-select" id="et-edit-status">
+            <option value="enabled">启用</option>
+            <option value="disabled">禁用</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field mb-12" id="et-edit-object-wrap">
+        <label class="form-label">客户名称</label>
+        <input class="form-input" id="et-edit-object-readonly" type="text" readonly style="display:none;background:#F8FAFD;">
+        <select class="form-select" id="et-edit-object"></select>
+        <div class="et-rte-hint" id="et-edit-object-hint">选填。不选客户时为通用模板</div>
       </div>
       <div class="form-field mb-12">
         <label class="form-label">抄送人</label>
         <input class="form-input" id="et-edit-cc" type="text" placeholder="多个邮箱用分号或逗号分隔，如 a@x.com; b@y.com">
-        <div class="et-rte-hint">选填；发信时默认带入抄送人，可在发信弹窗再改</div>
+        <div class="et-rte-hint">选填；打开发信弹窗时自动带入，仍可再改</div>
       </div>
       <div class="form-field mb-12">
-        <label class="form-label">邮件标题</label>
+        <label class="form-label">邮件标题 <span class="req">*</span></label>
         <input class="form-input" id="et-edit-subject" type="text">
       </div>
       <div class="form-field">
-        <label class="form-label">邮件正文</label>
+        <label class="form-label">邮件正文 <span class="req">*</span></label>
         <div class="et-rte" id="et-edit-rte">
           <div class="et-rte-toolbar" role="toolbar" aria-label="正文格式">
             <button type="button" class="et-rte-btn" data-cmd="bold" title="加粗"><b>B</b></button>
@@ -272,16 +336,12 @@
 <script src="../js/common.js"></script>
 <script src="../js/loc-pw-email-templates.js"></script>
 <script>
-  var ET_TEMPLATES = [
-    { id: 'inquiry', label: '询价模板', enableLabel: '启用询价模板' },
-    { id: 'appointment', label: '预约模板', enableLabel: '启用预约模板' }
-  ];
-
   var ET_PREVIEW_SAMPLE = {
     bol: 'BOL-2026-0411',
     ship: {
       shipmentId: 'SHP-2026-001',
-      customer: 'Acme Trading',
+      customerId: 'dm',
+      customer: '大迈供应链',
       refNo: 'REF-88421',
       container: 'MSCU1234567',
       actPlts: 12,
@@ -313,6 +373,8 @@
   };
 
   var etEditingId = null;
+  var etEditingType = null;
+  var etIsCreate = false;
   var etEditDirty = false;
   var etEditSnapshot = null;
   var etRteBound = false;
@@ -354,8 +416,14 @@
       ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
+  function etTypeMeta(type) {
+    return (typeof locPwEmailTplGetTypeMeta === 'function')
+      ? locPwEmailTplGetTypeMeta(type)
+      : { label: type, enableLabel: '启用模板' };
+  }
+
   function etRenderVarHints(type) {
-    type = type || etEditingId || 'inquiry';
+    type = type || etEditingType || 'inquiry';
     var groups = (typeof locPwEmailTplGetVariableGroups === 'function')
       ? locPwEmailTplGetVariableGroups(type)
       : null;
@@ -448,41 +516,206 @@
     return '<span class="status-badge" style="background:#F3F4F6;color:#6B7280;">停用</span>';
   }
 
+  function etObjectCellHtml(row) {
+    // 询价无对象维度，列表统一展示「通用」
+    if (row.type === 'inquiry' || row.objectKind === 'default') {
+      return '<div class="et-object-cell"><span class="et-object-default">通用</span></div>';
+    }
+    return '<div class="et-object-cell" title="' + etEsc(row.objectLabel || '') + '">' + etEsc(row.objectLabel || row.objectId || '—') + '</div>';
+  }
+
+  function etGetFilters() {
+    var typeEl = document.getElementById('et-q-type');
+    var kindEl = document.getElementById('et-q-object-kind');
+    var nameEl = document.getElementById('et-q-object-name');
+    return {
+      type: typeEl ? String(typeEl.value || '').trim() : '',
+      objectKind: kindEl ? String(kindEl.value || '').trim() : '',
+      objectName: nameEl ? String(nameEl.value || '').trim().toLowerCase() : ''
+    };
+  }
+
+  function etMatchFilters(tpl, filters) {
+    if (!tpl) return false;
+    if (filters.type && tpl.type !== filters.type) return false;
+    // 询价无使用对象维度：按客户/名称筛时不命中询价行
+    if (tpl.type === 'inquiry') {
+      if (filters.objectKind === 'customer' || filters.objectName) return false;
+      if (filters.objectKind && filters.objectKind !== 'default') return false;
+      return true;
+    }
+    if (filters.objectKind && tpl.objectKind !== filters.objectKind) return false;
+    if (filters.objectName) {
+      var shortName = String(tpl.objectLabel || '').toLowerCase();
+      var fullName = '';
+      if (tpl.objectKind === 'customer' && tpl.objectId && typeof locPwEmailTplCustomerOptions !== 'undefined') {
+        for (var i = 0; i < locPwEmailTplCustomerOptions.length; i++) {
+          var c = locPwEmailTplCustomerOptions[i];
+          if (String(c.id) === String(tpl.objectId)) {
+            fullName = String(c.fullName || '').toLowerCase();
+            if (!shortName) shortName = String(c.name || '').toLowerCase();
+            break;
+          }
+        }
+      }
+      if (shortName.indexOf(filters.objectName) < 0 && fullName.indexOf(filters.objectName) < 0) return false;
+    }
+    return true;
+  }
+
+  function etQuery() {
+    etRenderTable();
+  }
+
+  function etResetFilters() {
+    var typeEl = document.getElementById('et-q-type');
+    var kindEl = document.getElementById('et-q-object-kind');
+    var nameEl = document.getElementById('et-q-object-name');
+    if (typeEl) typeEl.value = '';
+    if (kindEl) kindEl.value = '';
+    if (nameEl) nameEl.value = '';
+    etRenderTable();
+  }
+
   function etRenderTable() {
     var tbody = document.getElementById('et-table-body');
     if (!tbody) return;
+    var filters = etGetFilters();
+    var rows = ((typeof locPwEmailTplList === 'function') ? locPwEmailTplList() : []).filter(function (tpl) {
+      return etMatchFilters(tpl, filters);
+    });
 
-    tbody.innerHTML = ET_TEMPLATES.map(function (meta) {
-      var tpl = locPwEmailTplGet(meta.id);
-      var updatedBy = tpl.updatedBy || '系统默认';
-      var updatedAt = etFormatTime(tpl.updatedAt);
+    tbody.innerHTML = rows.map(function (tpl) {
+      var meta = etTypeMeta(tpl.type);
+      var createdBy = tpl.createdBy || tpl.updatedBy || '系统默认';
+      var createdAt = etFormatTime(tpl.createdAt || tpl.updatedAt);
+      var updatedBy = tpl.updatedBy || createdBy || '系统默认';
+      var updatedAt = etFormatTime(tpl.updatedAt || tpl.createdAt);
       var subject = tpl.subject || '—';
       var cc = String(tpl.cc || '').trim() || '—';
-      var sendFields = (typeof locPwEmailTplGetSendTimeSummary === 'function')
-        ? locPwEmailTplGetSendTimeSummary(meta.id)
-        : '—';
+      var safeId = String(tpl.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       return '<tr>' +
-        '<td style="font-weight:600;">' + meta.label + '</td>' +
+        '<td style="font-weight:600;">' + etEsc(meta.label) + '</td>' +
+        '<td>' + etObjectCellHtml(tpl) + '</td>' +
         '<td>' + etStatusBadge(tpl.enabled) + '</td>' +
         '<td><div class="et-subject-cell" title="' + etEsc(subject) + '">' + etEsc(subject) + '</div></td>' +
         '<td><div class="et-cc-cell" title="' + etEsc(cc) + '">' + etEsc(cc) + '</div></td>' +
-        '<td><div class="et-send-fields-cell" title="' + etEsc(sendFields) + '">' + etEsc(sendFields) + '</div></td>' +
+        '<td>' + etEsc(createdBy) + '</td>' +
+        '<td>' + createdAt + '</td>' +
         '<td>' + etEsc(updatedBy) + '</td>' +
         '<td>' + updatedAt + '</td>' +
         '<td><div class="et-action-btns">' +
-          '<button class="btn btn-default btn-xs" type="button" onclick="etOpenEdit(\'' + meta.id + '\')">编辑</button>' +
-          '<button class="btn btn-default btn-xs" type="button" onclick="etOpenPreview(\'' + meta.id + '\')">预览</button>' +
+          '<button class="btn btn-default btn-xs" type="button" onclick="etOpenEdit(\'' + safeId + '\')">编辑</button>' +
+          '<button class="btn btn-default btn-xs" type="button" onclick="etOpenPreview(\'' + safeId + '\')">预览</button>' +
         '</div></td>' +
       '</tr>';
     }).join('');
 
     var info = document.getElementById('et-pagination-info');
-    if (info) info.textContent = '共 ' + ET_TEMPLATES.length + ' 条';
+    if (info) info.textContent = '共 ' + rows.length + ' 条';
+  }
+
+  function etSetTypeField(type, editable) {
+    var sel = document.getElementById('et-edit-type');
+    var readonly = document.getElementById('et-edit-type-readonly');
+    var meta = etTypeMeta(type);
+    if (!sel || !readonly) return;
+    if (editable) {
+      readonly.style.display = 'none';
+      sel.style.display = '';
+      sel.value = type || 'appointment';
+    } else {
+      sel.style.display = 'none';
+      readonly.style.display = '';
+      readonly.value = meta.label;
+    }
+  }
+
+  function etSetObjectFieldVisible(type) {
+    var wrap = document.getElementById('et-edit-object-wrap');
+    if (!wrap) return;
+    wrap.style.display = type === 'inquiry' ? 'none' : '';
+  }
+
+  function etFillObjectSelect(type, currentObjectId) {
+    var sel = document.getElementById('et-edit-object');
+    var readonly = document.getElementById('et-edit-object-readonly');
+    etSetObjectFieldVisible(type);
+    if (!sel || type === 'inquiry') return;
+    if (readonly) readonly.style.display = 'none';
+    sel.style.display = '';
+
+    var options = (typeof locPwEmailTplCustomerOptions !== 'undefined') ? locPwEmailTplCustomerOptions : [];
+    var html = '<option value="">请选择客户</option>';
+    options.forEach(function (c) {
+      var shortName = c.name || c.id;
+      var fullName = c.fullName || '';
+      var label = fullName ? (shortName + '(' + fullName + ')') : shortName;
+      html += '<option value="' + etEsc(c.id) + '"' +
+        (String(c.id) === String(currentObjectId || '') ? ' selected' : '') + '>' +
+        etEsc(label) +
+        '</option>';
+    });
+    sel.innerHTML = html;
+  }
+
+  function etApplyObjectHint(type) {
+    var hint = document.getElementById('et-edit-object-hint');
+    if (!hint) return;
+    if (type === 'inquiry') {
+      hint.style.display = 'none';
+      return;
+    }
+    hint.textContent = '选填。不选客户时为通用模板';
+    hint.style.display = '';
+  }
+
+  function etLoadTypeDefaults(type, keepCc) {
+    var base = (typeof locPwEmailTplGet === 'function')
+      ? locPwEmailTplGet(type)
+      : { subject: '', body: '', cc: '', enabled: true };
+    document.getElementById('et-edit-subject').value = base.subject || '';
+    if (!keepCc) document.getElementById('et-edit-cc').value = '';
+    etSetBodyHtml(base.body || '');
+    document.getElementById('et-edit-vars').innerHTML = etRenderVarHints(type);
+  }
+
+  function etOnTypeChange() {
+    if (!etIsCreate) return;
+    var type = (document.getElementById('et-edit-type') || {}).value || 'appointment';
+    etEditingType = type;
+    document.getElementById('et-edit-modal-title').textContent = '新增模板';
+    etLoadTypeDefaults(type, false);
+    etFillObjectSelect(type, null);
+    etApplyObjectHint(type);
+    etMarkDirty();
   }
 
   function etGetEditFormData() {
+    var typeSel = document.getElementById('et-edit-type');
+    var type = etIsCreate
+      ? ((typeSel && typeSel.value) || etEditingType || 'appointment')
+      : (etEditingType || 'appointment');
+    var objectKind = 'default';
+    var objectId = null;
+    var objectLabel = '通用';
+    if (type !== 'inquiry') {
+      var selEl = document.getElementById('et-edit-object');
+      objectId = String((selEl && selEl.value) || '').trim() || null;
+      if (objectId) {
+        objectKind = 'customer';
+        objectLabel = (typeof locPwEmailTplCustomerNameById === 'function')
+          ? (locPwEmailTplCustomerNameById(objectId) || objectId)
+          : objectId;
+      }
+    }
+    var status = (document.getElementById('et-edit-status') || {}).value || 'enabled';
     return {
-      enabled: document.getElementById('et-edit-enabled').checked,
+      type: type,
+      enabled: status !== 'disabled',
+      objectKind: objectKind,
+      objectId: objectId || null,
+      objectLabel: objectLabel,
       subject: document.getElementById('et-edit-subject').value,
       cc: document.getElementById('et-edit-cc').value,
       body: etGetBodyHtml()
@@ -494,12 +727,12 @@
   }
 
   function etMarkDirty() {
-    if (!etEditingId) return;
+    if (!etEditingType && !etIsCreate) return;
     etEditDirty = etSnapshotForm() !== etEditSnapshot;
   }
 
   function etBindEditInputs() {
-    ['et-edit-enabled', 'et-edit-subject', 'et-edit-cc'].forEach(function (id) {
+    ['et-edit-type', 'et-edit-status', 'et-edit-subject', 'et-edit-cc', 'et-edit-object'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el || el._etBound) return;
       el._etBound = true;
@@ -509,23 +742,51 @@
     etBindRichEditor();
   }
 
-  function etOpenEdit(type) {
-    var meta = ET_TEMPLATES.find(function (t) { return t.id === type; });
-    if (!meta) return;
+  function etOpenCreate(type) {
+    type = type || 'appointment';
 
-    etEditingId = type;
-    var tpl = locPwEmailTplGet(type);
+    etIsCreate = true;
+    etEditingId = null;
+    etEditingType = type;
+
+    document.getElementById('et-edit-modal-title').textContent = '新增模板';
+    etSetTypeField(type, true);
+    document.getElementById('et-edit-status').value = 'enabled';
+    etLoadTypeDefaults(type, false);
+    etFillObjectSelect(type, null);
+    etApplyObjectHint(type);
+
+    etEditSnapshot = etSnapshotForm(etGetEditFormData());
+    etEditDirty = false;
+    etBindEditInputs();
+    showModal('modal-et-edit');
+  }
+
+  function etOpenEdit(id) {
+    var tpl = locPwEmailTplGetById(id);
+    if (!tpl) return showToast('未找到模板', 'warning');
+    var meta = etTypeMeta(tpl.type);
+
+    etIsCreate = false;
+    etEditingId = tpl.id;
+    etEditingType = tpl.type;
 
     document.getElementById('et-edit-modal-title').textContent = '编辑 · ' + meta.label;
-    document.getElementById('et-edit-enable-label').textContent = meta.enableLabel;
-    document.getElementById('et-edit-enabled').checked = tpl.enabled !== false;
+    etSetTypeField(tpl.type, false);
+    document.getElementById('et-edit-status').value = tpl.enabled !== false ? 'enabled' : 'disabled';
     document.getElementById('et-edit-subject').value = tpl.subject || '';
     document.getElementById('et-edit-cc').value = tpl.cc || '';
     etSetBodyHtml(tpl.body || '');
-    document.getElementById('et-edit-vars').innerHTML = etRenderVarHints(type);
+    document.getElementById('et-edit-vars').innerHTML = etRenderVarHints(tpl.type);
+    etFillObjectSelect(tpl.type, tpl.objectId);
+    etApplyObjectHint(tpl.type);
 
     etEditSnapshot = etSnapshotForm({
+      type: tpl.type,
       enabled: tpl.enabled !== false,
+      objectKind: tpl.objectKind,
+      objectId: tpl.objectId,
+      objectLabel: tpl.objectLabel,
       subject: tpl.subject || '',
       cc: tpl.cc || '',
       body: etGetBodyHtml()
@@ -539,6 +800,8 @@
     if (etEditDirty) {
       var close = function () {
         etEditingId = null;
+        etEditingType = null;
+        etIsCreate = false;
         etEditDirty = false;
         etEditSnapshot = null;
         closeModal('modal-et-edit');
@@ -553,35 +816,79 @@
       return;
     }
     etEditingId = null;
+    etEditingType = null;
+    etIsCreate = false;
     etEditSnapshot = null;
     closeModal('modal-et-edit');
   }
 
   function etSaveCurrent() {
-    if (!etEditingId) return;
     var data = etGetEditFormData();
+    etEditingType = data.type;
+    if (!etEditingType) return;
     var plain = String(data.body || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
     if (!String(data.subject || '').trim()) return showToast('请填写邮件标题', 'warning');
     if (!plain) return showToast('请填写邮件正文', 'warning');
-    locPwEmailTplSave(etEditingId, data);
+
+    try {
+      locPwEmailTplSaveRow({
+        id: etEditingId || undefined,
+        type: data.type,
+        objectKind: data.objectKind,
+        objectId: data.objectId,
+        objectLabel: data.objectLabel,
+        enabled: data.enabled,
+        subject: data.subject,
+        cc: data.cc,
+        body: data.body
+      });
+    } catch (err) {
+      return showToast((err && err.message) || '保存失败', 'warning');
+    }
+
     etEditDirty = false;
     etEditSnapshot = etSnapshotForm(data);
     etEditingId = null;
+    etEditingType = null;
+    etIsCreate = false;
     closeModal('modal-et-edit');
     etRenderTable();
     showToast('模板已保存', 'success');
   }
 
-  function etBuildPreviewHtml(subject, cc, body) {
-    return '<div class="et-preview-sub"><strong>抄送：</strong>' + etEsc(String(cc || '').trim() || '—') + '</div>' +
+  function etDeleteRow(id) {
+    var tpl = locPwEmailTplGetById(id);
+    if (!tpl) return;
+    var label = (tpl.objectLabel || tpl.objectId || '该使用对象');
+    var doDelete = function () {
+      try {
+        locPwEmailTplDelete(id);
+        etRenderTable();
+        showToast('已删除', 'success');
+      } catch (err) {
+        showToast((err && err.message) || '删除失败', 'warning');
+      }
+    };
+    if (typeof openSharedConfirm === 'function') {
+      openSharedConfirm('删除模板', '确定删除使用对象「' + label + '」的模板吗？').then(function (ok) {
+        if (ok) doDelete();
+      });
+      return;
+    }
+    if (window.confirm('确定删除使用对象「' + label + '」的模板吗？')) doDelete();
+  }
+
+  function etBuildPreviewHtml(objectLabel, subject, cc, body) {
+    return '<div class="et-preview-sub"><strong>客户名称：</strong>' + etEsc(objectLabel || '—') + '</div>' +
+      '<div class="et-preview-sub"><strong>抄送：</strong>' + etEsc(String(cc || '').trim() || '—') + '</div>' +
       '<div class="et-preview-sub"><strong>标题：</strong>' + etEsc(subject || '—') + '</div>' +
       '<div class="et-preview-content">' + (body || '—') + '</div>';
   }
 
-  function etFillPreview(type, subject, body) {
+  function etFillPreview(subject, body, ship) {
     var vars = locPwEmailTplBuildVars(
       ET_PREVIEW_SAMPLE.bol,
-      ET_PREVIEW_SAMPLE.ship,
+      ship || ET_PREVIEW_SAMPLE.ship,
       ET_PREVIEW_SAMPLE.extra
     );
     return {
@@ -590,13 +897,23 @@
     };
   }
 
-  function etOpenPreview(type) {
-    var meta = ET_TEMPLATES.find(function (t) { return t.id === type; });
-    if (!meta) return;
-    var tpl = locPwEmailTplGet(type);
-    var filled = etFillPreview(type, tpl.subject, tpl.body);
+  function etOpenPreview(id) {
+    var tpl = locPwEmailTplGetById(id);
+    if (!tpl) return;
+    var meta = etTypeMeta(tpl.type);
+    var sampleShip = Object.assign({}, ET_PREVIEW_SAMPLE.ship);
+    if (tpl.objectKind === 'customer' && tpl.objectId) {
+      sampleShip.customerId = tpl.objectId;
+      sampleShip.customer = tpl.objectLabel || sampleShip.customer;
+    }
+    var filled = etFillPreview(tpl.subject, tpl.body, sampleShip);
     document.getElementById('et-preview-modal-title').textContent = '预览 · ' + meta.label;
-    document.getElementById('et-preview-body').innerHTML = etBuildPreviewHtml(filled.subject, tpl.cc, filled.body);
+    document.getElementById('et-preview-body').innerHTML = etBuildPreviewHtml(
+      tpl.type === 'inquiry' ? '通用' : (tpl.objectLabel || '通用'),
+      filled.subject,
+      tpl.cc,
+      filled.body
+    );
     showModal('modal-et-preview');
   }
 

@@ -97,7 +97,6 @@ function renderSharedSidebar() {
     </div>
     ` : ''}
     <div class="nav-section"><div class="nav-section-label">报表中心</div>
-      <div class="nav-item${activeNav('report-customer-container-status.html')}" onclick="location.href='report-customer-container-status.html'"><span class="nav-icon">📋</span> 客户柜子状态</div>
       <div class="nav-item${activeNav('report-disassembly-timeliness.html')}" onclick="location.href='report-disassembly-timeliness.html'"><span class="nav-icon">📊</span> 拆柜时效表</div>
     </div>
     <div class="nav-section"><div class="nav-section-label">配置</div>
@@ -142,13 +141,216 @@ function syncNavGroupsOpenState() {
   __navGroupsSynced = true;
 }
 
+// ── Page tags（多页签） ──
+const PAGE_TAGS_STORAGE_KEY = 'meekoo_admin_page_tags';
+const PAGE_TAGS_HOME = { href: 'ops-dashboard.html', title: '首页', home: true };
+
+function getAdminPageFile() {
+  try {
+    const p = (location.pathname || '').replace(/\\/g, '/');
+    return p.split('/').pop() || '';
+  } catch {
+    return '';
+  }
+}
+
+function getAdminPageHref() {
+  const file = getAdminPageFile();
+  if (!file) return '';
+  const hash = location.hash || '';
+  return file + hash;
+}
+
+function resolvePageTagTitle() {
+  const crumb = document.querySelector('#breadcrumb .current, .breadcrumb .current');
+  if (crumb) {
+    const t = (crumb.textContent || '').trim();
+    if (t) return t;
+  }
+  const titleEl = document.querySelector('.page-title');
+  if (titleEl) {
+    const clone = titleEl.cloneNode(true);
+    clone.querySelectorAll('.page-title-icon').forEach((n) => n.remove());
+    const t = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    if (t) return t;
+  }
+  return (document.title || '')
+    .replace(/^MEEKOO\s*员工端\s*[·•\-—]?\s*/i, '')
+    .trim() || '未命名页面';
+}
+
+function loadPageTags() {
+  try {
+    const raw = sessionStorage.getItem(PAGE_TAGS_STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [PAGE_TAGS_HOME];
+    const cleaned = list
+      .filter((t) => t && typeof t.href === 'string' && t.href && typeof t.title === 'string')
+      .map((t) => ({
+        href: t.href,
+        title: t.title,
+        home: !!t.home || t.href === PAGE_TAGS_HOME.href,
+      }));
+    if (!cleaned.some((t) => t.home || t.href === PAGE_TAGS_HOME.href)) {
+      cleaned.unshift({ ...PAGE_TAGS_HOME });
+    }
+    return cleaned;
+  } catch {
+    return [{ ...PAGE_TAGS_HOME }];
+  }
+}
+
+function savePageTags(tags) {
+  try {
+    sessionStorage.setItem(PAGE_TAGS_STORAGE_KEY, JSON.stringify(tags));
+  } catch { /* ignore quota */ }
+}
+
+function upsertCurrentPageTag() {
+  const href = getAdminPageHref();
+  if (!href || !/\.html(?:#.*)?$/i.test(href)) return loadPageTags();
+  const title = resolvePageTagTitle();
+  const tags = loadPageTags();
+  const isHome = href === PAGE_TAGS_HOME.href || href.startsWith(PAGE_TAGS_HOME.href + '#');
+  const idx = tags.findIndex((t) => t.href === href);
+  if (idx >= 0) {
+    tags[idx].title = title || tags[idx].title;
+    if (isHome) tags[idx].home = true;
+  } else {
+    tags.push({ href, title, home: isHome });
+  }
+  savePageTags(tags);
+  return tags;
+}
+
+function renderPageTags(tags) {
+  const main = document.querySelector('.layout > .main');
+  const topbar = main && main.querySelector(':scope > .topbar');
+  if (!main || !topbar) return;
+
+  let bar = main.querySelector(':scope > .page-tags');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'page-tags';
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', '已打开页面');
+    topbar.insertAdjacentElement('afterend', bar);
+  }
+
+  const current = getAdminPageHref();
+  bar.innerHTML = '';
+  tags.forEach((tag) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'page-tag' + (tag.home ? ' is-home' : '') + (tag.href === current ? ' is-active' : '');
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', tag.href === current ? 'true' : 'false');
+    btn.dataset.href = tag.href;
+
+    const label = document.createElement('span');
+    label.className = 'page-tag-label';
+    label.textContent = tag.title || tag.href;
+    btn.appendChild(label);
+
+    if (!tag.home) {
+      const close = document.createElement('span');
+      close.className = 'page-tag-close';
+      close.setAttribute('aria-label', '关闭');
+      close.textContent = '×';
+      close.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closePageTag(tag.href);
+      });
+      btn.appendChild(close);
+    }
+
+    btn.addEventListener('click', () => {
+      if (tag.href === current) return;
+      location.href = tag.href;
+    });
+    bar.appendChild(btn);
+  });
+}
+
+function closePageTag(href) {
+  const existing = loadPageTags();
+  const target = existing.find((t) => t.href === href);
+  if (!target || target.home || href === PAGE_TAGS_HOME.href) return;
+
+  const tags = existing.filter((t) => t.href !== href);
+  if (!tags.some((t) => t.home || t.href === PAGE_TAGS_HOME.href)) {
+    tags.unshift({ ...PAGE_TAGS_HOME });
+  }
+  savePageTags(tags);
+
+  const current = getAdminPageHref();
+  if (href === current) {
+    const fallback = tags[tags.length - 1] || PAGE_TAGS_HOME;
+    location.href = fallback.href;
+    return;
+  }
+  renderPageTags(tags);
+}
+
+function wireSidebarPageTags() {
+  const sidebar = document.querySelector('nav.sidebar');
+  if (!sidebar || sidebar.dataset.pageTagsWired === '1') return;
+  sidebar.dataset.pageTagsWired = '1';
+  sidebar.addEventListener('click', (e) => {
+    const item = e.target.closest('.nav-item, .nav-sub-item');
+    if (!item) return;
+    const onclick = item.getAttribute('onclick') || '';
+    const m = onclick.match(/location\.href\s*=\s*['"]([^'"]+)['"]/);
+    if (!m) return;
+    const href = m[1];
+    let label = '';
+    if (item.classList.contains('nav-sub-item')) {
+      label = (item.textContent || '').trim();
+    } else {
+      const clone = item.cloneNode(true);
+      clone.querySelectorAll('.nav-icon').forEach((n) => n.remove());
+      label = (clone.textContent || '').trim();
+    }
+    const tags = loadPageTags();
+    const isHome = href === PAGE_TAGS_HOME.href;
+    const idx = tags.findIndex((t) => t.href === href);
+    if (idx >= 0) {
+      if (label) tags[idx].title = label;
+    } else {
+      tags.push({ href, title: label || href, home: isHome });
+    }
+    savePageTags(tags);
+  }, true);
+}
+
+function hidePageTitles() {
+  document.querySelectorAll('.page-title').forEach((el) => {
+    el.setAttribute('hidden', '');
+  });
+  document.querySelectorAll('.page-header').forEach((header) => {
+    if (!header.querySelector('.page-header-actions')) {
+      header.setAttribute('hidden', '');
+      header.style.display = 'none';
+    }
+  });
+}
+
+function initPageTags() {
+  const main = document.querySelector('.layout > .main');
+  const topbar = main && main.querySelector(':scope > .topbar');
+  if (!main || !topbar) return;
+  const tags = upsertCurrentPageTag();
+  renderPageTags(tags);
+  wireSidebarPageTags();
+}
+
 // ── Tab switching (list page) ──
 function initTabs(container) {
   const el = container || document;
   el.querySelectorAll('.tabs .tab').forEach(tab => {
     tab.addEventListener('click', function () {
-      this.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      this.classList.add('active');
+      this.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));      this.classList.add('active');
     });
   });
 }
@@ -2355,6 +2557,8 @@ function initCommon() {
     }, { passive: true });
   }
 
+  hidePageTitles();
+  initPageTags();
   initTabs();
   initUserAccountMenu();
   initTaskCenter();

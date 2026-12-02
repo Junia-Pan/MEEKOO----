@@ -959,7 +959,7 @@
       { shipmentId: 'TLP2606230412-0001', sysNo: 'TLP2606230412', customer: 'Nova Parts Inc.', refNo: 'ref-pending-01', container: 'MSKU8811001', arrivalDate: '2026-04-30', devanningTime: '2026-05-01 08:20:00', address: '5100 Etiwanda Ave', city: 'Jurupa Valley', state: 'CA', zipCode: '91752', country: 'US', estPlts: 2, actPlts: 2, ctns: 20, apptRequirement: '—', apptFiles: [], contact: 'Nick', phone: '951-555-2210', email: 'nick@novaparts.example.com', destWarehouse: 'ONT8', palletDimWeight: [{ dim: '48×40×60', weight: 850, ctn: 11 }, { dim: '48×40×58', weight: 850, ctn: 9 }] }
     ],
     'BOLO2607090413': [
-      { shipmentId: 'TLP2606230413-0001', sysNo: 'TLP2606230413', customer: 'Pacific Home Co.', refNo: 'ref-pending-02', container: 'MSKU8822002', arrivalDate: '2026-04-30', devanningTime: '2026-05-01 10:05:00', address: '7600 Jurupa Ave', city: 'Riverside', state: 'CA', zipCode: '92509', country: 'US', estPlts: 1, actPlts: 1, ctns: 12, apptRequirement: '需预约卸货', apptFiles: [{ name: 'appt-0413.pdf' }], contact: 'Pat', phone: '951-555-3344', email: 'pat@pacifichome.example.com', destWarehouse: 'ONT8' }
+      { shipmentId: 'TLP2606230413-0001', sysNo: 'TLP2606230413', customerId: 'dm', customer: '大迈供应链', refNo: 'ref-pending-02', container: 'MSKU8822002', arrivalDate: '2026-04-30', devanningTime: '2026-05-01 10:05:00', address: '7600 Jurupa Ave', city: 'Riverside', state: 'CA', zipCode: '92509', country: 'US', estPlts: 1, actPlts: 1, ctns: 12, apptRequirement: '需预约卸货', apptFiles: [{ name: 'appt-0413.pdf' }], contact: 'Pat', phone: '951-555-3344', email: 'pat@pacifichome.example.com', destWarehouse: 'ONT8' }
     ],
     'BOLO2607090406': [
       { shipmentId: 'TLP2606230406-0001', sysNo: 'TLP2606230406', customer: 'Zeta Outdoor Ltd.', refNo: 'CRN-2026-018', container: 'MSKU7700888', arrivalDate: '2026-04-28', devanningTime: '2026-04-29 09:30:00', address: '2450 E Philadelphia St, Building C, Dock 12', city: 'Ontario', state: 'CA', zipCode: '91761', country: 'US', estPlts: 1, actPlts: 1, ctns: 11, apptRequirement: '同址合板：工作日 9–17 点送仓', apptFiles: [{ name: 'appt-0406-A.pdf' }, { name: 'dock-pass-0406.pdf' }], contact: 'Lisa', phone: '909-555-8806', email: 'lisa@zetaoutdoor.example.com', destWarehouse: 'ONT8', palletDimWeight: [{ dim: '48×40×72', weight: 620, ctn: 11 }] },
@@ -1538,8 +1538,12 @@
   }
 
   function locPwFillEmailForm(prefix, type, bol, ship, extra) {
-    if (typeof locPwEmailTplGet !== 'function' || typeof locPwEmailTplFill !== 'function') return;
-    var tpl = locPwEmailTplGet(type);
+    if (typeof locPwEmailTplFill !== 'function') return;
+    var resolveRef = ship || {};
+    var tpl = (typeof locPwEmailTplResolve === 'function')
+      ? locPwEmailTplResolve(type, resolveRef)
+      : (typeof locPwEmailTplGet === 'function' ? locPwEmailTplGet(type) : null);
+    if (!tpl) return;
     if (tpl.enabled === false) {
       showToast('该模板已停用，请至邮件模板配置启用', 'warning');
     }
